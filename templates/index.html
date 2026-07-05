@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>PhishScope - Email Threat Analyser</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        :root {
+            --bg: #08111f;
+            --panel: rgba(255, 255, 255, 0.08);
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --line: rgba(255, 255, 255, 0.16);
+            --safe: #22c55e;
+            --suspicious: #f59e0b;
+            --phishing: #ef4444;
+            --blue: #38bdf8;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: Segoe UI, Arial, sans-serif;
+            background:
+                radial-gradient(circle at top left, rgba(56, 189, 248, 0.22), transparent 32%),
+                radial-gradient(circle at top right, rgba(239, 68, 68, 0.16), transparent 30%),
+                linear-gradient(135deg, #020617, #08111f 45%, #111827);
+            color: var(--text);
+        }
+
+        .page {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 34px 22px 50px;
+        }
+
+        .hero {
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 24px;
+            align-items: center;
+            margin-bottom: 28px;
+        }
+
+        .badge {
+            display: inline-flex;
+            padding: 8px 12px;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.65);
+            color: var(--blue);
+            font-size: 14px;
+            margin-bottom: 16px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: clamp(38px, 6vw, 64px);
+            letter-spacing: -2px;
+            line-height: 1;
+        }
+
+        .gradient-text {
+            background: linear-gradient(90deg, #38bdf8, #a78bfa, #f87171);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .subtitle {
+            margin-top: 18px;
+            color: var(--muted);
+            font-size: 18px;
+            line-height: 1.6;
+            max-width: 720px;
+        }
+
+        .mini-card {
+            border: 1px solid var(--line);
+            border-radius: 22px;
+            padding: 22px;
+            background: rgba(15, 23, 42, 0.72);
+            box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28);
+        }
+
+        .mini-card h3 {
+            margin-top: 0;
+        }
+
+        .mini-card ul {
+            padding-left: 18px;
+            color: var(--muted);
+            line-height: 1.7;
+            margin-bottom: 0;
+        }
+
+        .workspace {
+            display: grid;
+            grid-template-columns: 1fr 0.95fr;
+            gap: 22px;
+        }
+
+        .panel {
+            border: 1px solid var(--line);
+            background: var(--panel);
+            backdrop-filter: blur(14px);
+            border-radius: 24px;
+            padding: 22px;
+            box-shadow: 0 20px 70px rgba(0, 0, 0, 0.2);
+        }
+
+        .panel-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .panel-title h2 {
+            margin: 0;
+            font-size: 20px;
+        }
+
+        .hint {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 340px;
+            resize: vertical;
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            padding: 16px;
+            background: rgba(2, 6, 23, 0.72);
+            color: var(--text);
+            outline: none;
+            font-size: 15px;
+            line-height: 1.55;
+        }
+
+        textarea:focus {
+            border-color: rgba(56, 189, 248, 0.8);
+            box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.12);
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 14px;
+        }
+
+        button {
+            border: none;
+            cursor: pointer;
+            border-radius: 14px;
+            padding: 13px 17px;
+            font-weight: 700;
+            color: white;
+            background: linear-gradient(135deg, #2563eb, #7c3aed);
+            transition: transform 0.15s ease, opacity 0.15s ease;
+        }
+
+        button:hover {
+            transform: translateY(-1px);
+            opacity: 0.94;
+        }
+
+        .secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text);
+            border: 1px solid var(--line);
+        }
+
+        .result-empty {
+            color: var(--muted);
+            line-height: 1.7;
+        }
+
+        .score-wrap {
+            display: grid;
+            grid-template-columns: 170px 1fr;
+            gap: 20px;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+
+        .score-circle {
+            width: 160px;
+            height: 160px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            background:
+                conic-gradient(var(--score-color) calc(var(--score) * 1%), rgba(255,255,255,0.12) 0);
+            position: relative;
+        }
+
+        .score-circle::after {
+            content: "";
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: #08111f;
+            position: absolute;
+        }
+
+        .score-number {
+            position: relative;
+            z-index: 1;
+            font-size: 34px;
+            font-weight: 900;
+        }
+
+        .verdict-pill {
+            display: inline-flex;
+            padding: 9px 13px;
+            border-radius: 999px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            font-size: 13px;
+            margin-bottom: 10px;
+        }
+
+        .safe {
+            color: var(--safe);
+            background: rgba(34, 197, 94, 0.12);
+            border: 1px solid rgba(34, 197, 94, 0.25);
+        }
+
+        .suspicious {
+            color: var(--suspicious);
+            background: rgba(245, 158, 11, 0.12);
+            border: 1px solid rgba(245, 158, 11, 0.25);
+        }
+
+        .phishing {
+            color: var(--phishing);
+            background: rgba(239, 68, 68, 0.12);
+            border: 1px solid rgba(239, 68, 68, 0.25);
+        }
+
+        .explanation {
+            color: var(--muted);
+            line-height: 1.6;
+            margin: 0;
+        }
+
+        .finding {
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, 0.07);
+            border-radius: 16px;
+            padding: 14px;
+            margin-top: 10px;
+        }
+
+        .finding-top {
+            display: flex;
+            justify-content: space-between;
+            gap: 14px;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+
+        .finding-title {
+            font-weight: 800;
+        }
+
+        .points {
+            color: #fca5a5;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .finding-detail {
+            color: var(--muted);
+            line-height: 1.5;
+            font-size: 14px;
+        }
+
+        .section-heading {
+            margin: 20px 0 8px;
+            font-size: 16px;
+            color: #dbeafe;
+        }
+
+        .domain-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .domain-chip {
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            padding: 8px 10px;
+            color: var(--muted);
+            background: rgba(255,255,255,0.06);
+            font-size: 13px;
+        }
+
+        .footer-note {
+            margin-top: 20px;
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        .disclaimer-box {
+            margin-top: 24px;
+            border: 1px solid rgba(245, 158, 11, 0.35);
+            background: rgba(245, 158, 11, 0.10);
+            color: #fde68a;
+            border-radius: 16px;
+            padding: 16px;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        @media (max-width: 900px) {
+            .hero,
+            .workspace,
+            .score-wrap {
+                grid-template-columns: 1fr;
+            }
+
+            .score-circle {
+                margin: 0 auto;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="page">
+        <section class="hero">
+            <div>
+                <div class="badge">🛡️ Rule-Based Security Scanner</div>
+                <h1>Phish<span class="gradient-text">Scope</span></h1>
+                <p class="subtitle">
+                    Paste a suspicious email and get a clear risk score, verdict, red flags, and explanation.
+                    This version uses transparent detection rules instead of external AI APIs.
+                </p>
+            </div>
+
+            <aside class="mini-card">
+                <h3>What it checks</h3>
+                <ul>
+                    <li>Urgency and pressure language</li>
+                    <li>Password or payment requests</li>
+                    <li>Suspicious links and domains</li>
+                    <li>Sender and Reply-To mismatch</li>
+                    <li>Brand impersonation signs</li>
+                </ul>
+            </aside>
+        </section>
+
+        <section class="workspace">
+            <div class="panel">
+                <div class="panel-title">
+                    <h2>Email input</h2>
+                    <span class="hint">Paste full email if possible</span>
+                </div>
+
+                <textarea id="emailText" placeholder="Paste suspicious email here..."></textarea>
+
+                <div class="actions">
+                    <button onclick="analyseEmail()">Analyse Email</button>
+                    <button class="secondary" onclick="loadExample()">Load Example</button>
+                    <button class="secondary" onclick="clearInput()">Clear</button>
+                </div>
+
+                <p class="footer-note">
+                    Tip: Include headers like From and Reply-To when possible. That allows the analyser to detect sender mismatch.
+                </p>
+            </div>
+
+            <div class="panel">
+                <div class="panel-title">
+                    <h2>Analysis result</h2>
+                    <span class="hint">Risk score updates after scan</span>
+                </div>
+
+                <div id="result" class="result-empty">
+                    No email analysed yet. Paste an email and click <strong>Analyse Email</strong>.
+                </div>
+            </div>
+        </section>
+        <section class="disclaimer-box">
+    <strong>Disclaimer:</strong>
+    This tool is for educational purposes only. It uses rule-based checks to identify possible phishing indicators and may not always be accurate. Always verify suspicious emails through official channels before clicking links, opening attachments, or entering sensitive information.
+</section>
+    </main>
+
+    <script>
+        function escapeHTML(value) {
+            return String(value)
+                .replaceAll("&", "&amp;")
+                .replaceAll("<", "&lt;")
+                .replaceAll(">", "&gt;")
+                .replaceAll('"', "&quot;")
+                .replaceAll("'", "&#039;");
+        }
+
+        function getScoreColor(verdict) {
+            if (verdict === "safe") return "#22c55e";
+            if (verdict === "suspicious") return "#f59e0b";
+            return "#ef4444";
+        }
+
+        function loadExample() {
+            document.getElementById("emailText").value =
+`From: PayPal Support <support@paypal-security-alert.xyz>
+Reply-To: accounthelpdesk@gmail.com
+
+Dear Customer,
+
+Your PayPal account will be suspended immediately unless you verify your login details.
+
+Click here now: http://secure-verify-paypal.xyz/login
+
+Failure to act within 24 hours will result in account closure.`;
+        }
+
+        function clearInput() {
+            document.getElementById("emailText").value = "";
+            document.getElementById("result").className = "result-empty";
+            document.getElementById("result").innerHTML =
+                'No email analysed yet. Paste an email and click <strong>Analyse Email</strong>.';
+        }
+
+        async function analyseEmail() {
+            const emailText = document.getElementById("emailText").value;
+            const resultDiv = document.getElementById("result");
+
+            resultDiv.className = "";
+            resultDiv.innerHTML = "Scanning email...";
+
+            try {
+                const response = await fetch("/analyse", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        email_text: emailText
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    resultDiv.innerHTML = `<p><strong>Error:</strong> ${escapeHTML(data.error)}</p>`;
+                    return;
+                }
+
+                const score = Number(data.risk_score || 0);
+                const verdict = data.verdict || "suspicious";
+                const findings = data.findings || [];
+                const domains = data.domains_found || [];
+                const urls = data.urls_found || [];
+
+                const findingsHTML = findings.length
+                    ? findings.map(item => `
+                        <div class="finding">
+                            <div class="finding-top">
+                                <div class="finding-title">${escapeHTML(item.title)}</div>
+                                <div class="points">+${escapeHTML(item.points)} pts</div>
+                            </div>
+                            <div class="finding-detail">${escapeHTML(item.detail)}</div>
+                        </div>
+                    `).join("")
+                    : `<p class="explanation">No major red flags were detected.</p>`;
+
+                const domainsHTML = domains.length
+                    ? `<div class="domain-list">
+                        ${domains.map(domain => `<span class="domain-chip">${escapeHTML(domain)}</span>`).join("")}
+                       </div>`
+                    : `<p class="explanation">No domains found.</p>`;
+
+                const urlsHTML = urls.length
+                    ? `<div class="domain-list">
+                        ${urls.map(item => `<span class="domain-chip">${escapeHTML(item.domain)}</span>`).join("")}
+                       </div>`
+                    : `<p class="explanation">No links found.</p>`;
+
+                resultDiv.innerHTML = `
+                    <div class="score-wrap">
+                        <div class="score-circle" style="--score:${score}; --score-color:${getScoreColor(verdict)};">
+                            <div class="score-number">${score}</div>
+                        </div>
+
+                        <div>
+                            <div class="verdict-pill ${escapeHTML(verdict)}">
+                                Verdict: ${escapeHTML(verdict)}
+                            </div>
+                            <p class="explanation">${escapeHTML(data.explanation)}</p>
+                        </div>
+                    </div>
+
+                    <h3 class="section-heading">Red flags</h3>
+                    ${findingsHTML}
+
+                    <h3 class="section-heading">Domains found</h3>
+                    ${domainsHTML}
+
+                    <h3 class="section-heading">Links found</h3>
+                    ${urlsHTML}
+                `;
+            } catch (error) {
+                resultDiv.innerHTML = `<p><strong>Error:</strong> ${escapeHTML(error.message)}</p>`;
+            }
+        }
+    </script>
+</body>
+</html>
